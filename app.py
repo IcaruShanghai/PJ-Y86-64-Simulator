@@ -74,85 +74,96 @@ def run_simulation(file_path):
     return cpu.execution_log, lines, pc_map
 
 # ==========================================
-# 2. 页面设置与 CSS
+# 2. 页面设置与 CSS (修复版)
 # ==========================================
 st.set_page_config(page_title="Y86-64 Simulator", layout="wide")
 
 st.markdown("""
 <style>
-    /* 寄存器卡片 */
-    .reg-card {
-        background-color: var(--secondary-background-color);
-        border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 6px;
-        padding: 6px;
-        margin-bottom: 8px;
-        text-align: center;
-            /* --- 新增/修改部分 --- */
-        height: 90px;              /* 1. 设置固定高度 (根据需要调整数值) */
-        display: flex;             /* 2. 启用 Flex 布局 */
-        flex-direction: column;    /* 3. 让内部元素垂直排列 (名字在上，数值在下) */
-        justify-content: center;   /* 4. 让内容在垂直方向居中 */
-        padding: 0px;              /* 5. 如果设置了固定高度，通常把 padding 设为 0 或很小 */
-    }
-    .reg-name {
-        font-size: 24px; 
-        font-weight: 800;
-        color: var(--text-color);
-        opacity: 0.9;
-    }
-    .reg-val {
-        font-size: 24px;
-        font-family: 'Source Code Pro', monospace;
-        color: var(--primary-color);
-        margin-top: 4px;
-    }
-    .reg-changed {
-        background-color: rgba(255, 75, 75, 0.25) !important;
-        border: 1px solid rgba(255, 75, 75, 0.6) !important;
+    /* 1. 修复顶部遮挡问题 (关键修改) */
+    .block-container {
+        padding-top: 3.5rem !important; /* 从 1rem 改为 3.5rem，避开顶部 Header */
+        padding-bottom: 0rem !important;
     }
     
-    /* Flag 标志位 */
-    .flag-container {
+    /* 2. 全局字体 */
+    body { font-family: 'Inter', sans-serif; }
+    
+    /* 3. 工具栏垂直对齐 */
+    div[data-testid="column"] {
         display: flex;
-        justify-content: space-between;
-        margin-top: 15px;
-        gap: 10px;
+        align-items: center; 
+        padding: 0 4px !important;
     }
-    .flag-card {
+    
+    /* 4. 标题样式 */
+    .toolbar-title {
+        font-size: 34px;
+        font-weight: 800;
+        white-space: nowrap;
+        margin: 0;
+        color: #333;
+        line-height: 1.5;
+    }
+
+/* 5. 按钮样式 */
+    .stButton button {
+        height: 3.2rem;
+        padding: 0 5px;      /* 减小内边距，防止文字过长换行 */
+        width: 100%;         /* 关键：强制按钮撑满整个列宽 */
+        min-width: 120px;     /* 保证最小宽度 */
+        font-weight: 600;
+        border-radius: 6px;
         background-color: var(--secondary-background-color);
         border: 1px solid rgba(128, 128, 128, 0.2);
-        border-radius: 6px;
-        padding: 8px;
-        text-align: center;
-        flex: 1; 
+        transition: all 0.2s;
     }
-    .flag-name { font-size: 20px; font-weight: bold; color: #888; }
-    .flag-val { font-size: 24px; font-weight: bold; }
+    .stButton button:hover {
+        border-color: #2e7bcf;
+        color: #2e7bcf;
+    }
+    .stButton { margin: 0 !important; }
+
+    /* 6. 下拉框紧凑化 */
+    div[data-baseweb="select"] > div {
+        min-height: 2.8rem;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    /* 寄存器/Flag/PC 样式保持不变... */
+    .reg-card {
+        background-color: var(--secondary-background-color);
+        border: 1px solid rgba(128, 128, 128, 0.15);
+        border-radius: 8px;
+        margin-bottom: 8px;
+        text-align: center;
+        height: 90px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.03);
+    }
+    .reg-name { font-size: 24px; font-weight: 700; color: var(--text-color); opacity: 0.7; margin-bottom: 4px; text-transform: lowercase; }
+    .reg-val { font-size: 22px; font-family: 'Source Code Pro', monospace; color: #2e7bcf; font-weight: 600; }
+    .reg-changed { background-color: rgba(255, 75, 75, 0.08) !important; border: 1px solid rgba(255, 75, 75, 0.3) !important; position: relative; }
+    .reg-changed::after { content: "•"; position: absolute; top: 2px; right: 6px; color: #ff4b4b; font-size: 20px; }
+
+    .flag-container { display: flex; justify-content: space-between; margin-top: 15px; gap: 12px; }
+    .flag-card { background-color: var(--secondary-background-color); border: 1px solid rgba(128, 128, 128, 0.2); border-radius: 20px; padding: 6px 0; text-align: center; flex: 1; display: flex; flex-direction: row; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.02); }
+    .flag-name { font-size: 16px; font-weight: bold; color: #888; }
+    .flag-val { font-size: 20px; font-weight: 800; color: var(--text-color); }
     .flag-changed { color: #ff4b4b; }
 
-    /* PC & STAT 样式 */
-    .pc-stat-container {
-        display: flex;
-        align-items: center;
-        margin-bottom: 10px;
-        font-family: 'Source Code Pro', monospace;
-    }
-    .info-label { font-size: 20px; font-weight: bold; color: #888; margin-right: 8px; }
-    .info-val { font-size: 24px; font-weight: bold; color: var(--text-color); margin-right: 25px; }
-
-    /* 隐藏 Streamlit 默认的外边距，让布局更紧凑 */
-    .block-container {
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-    }
+    .pc-stat-wrapper { display: flex; gap: 15px; margin-bottom: 12px; }
+    .stat-badge { background-color: rgba(46, 123, 207, 0.08); border-left: 4px solid #2e7bcf; border-radius: 4px; padding: 8px 16px; display: flex; align-items: center; gap: 10px; flex: 1; }
+    .info-label { font-size: 16px; font-weight: 600; color: #555; letter-spacing: 0.5px; }
+    .info-val { font-size: 20px; font-weight: 700; font-family: 'Source Code Pro', monospace; color: #333; }
 </style>
 """, unsafe_allow_html=True)
 
-st.title("🖥️ Y86-64 处理器模拟演示")
-
 # ==========================================
-# 3. 文件选择与控制逻辑 (移出侧边栏)
+# 3. 顶部工具栏 (整合所有控件到一行)
 # ==========================================
 
 test_files = load_test_files()
@@ -160,11 +171,16 @@ if not test_files:
     st.error("未找到 './test' 文件夹！")
     st.stop()
 
-# 修改：直接在主界面显示下拉框
-# 使用列布局限制下拉框宽度，使其不至于太宽
-col_file_select, _ = st.columns([1, 3])
-with col_file_select:
-    selected_file = st.selectbox("📂 选择测试文件 (Select Test Case)", test_files)
+# 定义单行布局：[标题(1.5) | 下拉框(2) | 按钮组(2) | 滑块(3.5)]
+toolbar_cols = st.columns([1.5, 1.2, 0.6, 0.6, 0.6, 0.8, 3.0])
+
+# 1. 标题
+with toolbar_cols[0]:
+    st.markdown("<div class='toolbar-title'>🖥️ Y86-64 处理器模拟</div>", unsafe_allow_html=True)
+
+# 2. 文件选择 (去掉 Label)
+with toolbar_cols[1]:
+    selected_file = st.selectbox("文件", test_files, label_visibility="collapsed")
 
 file_path = os.path.join("test", selected_file)
 
@@ -180,49 +196,58 @@ logs = st.session_state['logs']
 total_steps = len(logs) - 1
 step = st.session_state['step']
 
-# --- 控制栏 ---
-c1, c2, c3, c4, c5 = st.columns([0.8, 0.8, 0.8, 1, 4])
-with c1: 
-    if st.button("⏮️ 重置"): st.session_state['step'] = 0; st.rerun()
-with c2: 
-    if st.button("◀️ 上一步"): 
+# 3. 按钮组
+with toolbar_cols[2]:
+    if st.button("⏮️重置", help="重置"): st.session_state['step'] = 0; st.rerun()
+with toolbar_cols[3]:
+    if st.button("◀️上一步", help="上一步"): 
         if step > 0: st.session_state['step'] -= 1; st.rerun()
-with c3: 
-    if st.button("下一步 ▶️"): 
+with toolbar_cols[4]:
+    if st.button("▶️下一步", help="下一步"): 
         if step < total_steps: st.session_state['step'] += 1; st.rerun()
-with c4: 
-    if st.button("全部执行 ⏭️"): st.session_state['step'] = total_steps; st.rerun()
-with c5:
+with toolbar_cols[5]:
+    if st.button("⏭️全部执行", help="全部执行"): st.session_state['step'] = total_steps; st.rerun()
+
+# 4. 时间轴滑块
+with toolbar_cols[6]:
     new_step = st.slider("Timeline", 0, total_steps, step, label_visibility="collapsed")
     if new_step != step: st.session_state['step'] = new_step; st.rerun()
 
+st.divider() # 分割线
+
 # ==========================================
-# 4. 主界面布局 (三栏)
+# 4. 主界面布局
 # ==========================================
 curr_state = logs[st.session_state['step']]
 prev_state = logs[st.session_state['step'] - 1] if st.session_state['step'] > 0 else curr_state
 
-col_code, col_reg, col_mem = st.columns([1.6, 1.2, 1.2])
+col_code, col_reg, col_mem = st.columns([2.2, 1.0, 0.8])
 
 # --- 第一栏：代码与状态 ---
 with col_code:
-    st.subheader(f"Cycle: {step}")
-    
-    # 1. PC 和 STAT
     pc = curr_state['PC']
     stat_code = curr_state['STAT']
     stat_text = {1: "AOK", 2: "HLT", 3: "ADR", 4: "INS"}.get(stat_code, str(stat_code))
     
+    # 状态栏
     st.markdown(f"""
-    <div class="pc-stat-container">
-        <span class="info-label">PC:</span>
-        <span class="info-val">{format_hex(pc)}</span>
-        <span class="info-label">STAT:</span>
-        <span class="info-val">{stat_text}</span>
+    <div class="pc-stat-wrapper">
+        <div class="stat-badge">
+            <span class="info-label">CYCLE</span>
+            <span class="info-val">{step}</span>
+        </div>
+        <div class="stat-badge">
+            <span class="info-label">PC</span>
+            <span class="info-val">{format_hex(pc)}</span>
+        </div>
+        <div class="stat-badge" style="border-left-color: {'#28a745' if stat_code==1 else '#dc3545'};">
+            <span class="info-label">STAT</span>
+            <span class="info-val">{stat_text}</span>
+        </div>
     </div>
     """, unsafe_allow_html=True)
     
-    # 2. 汇编代码框 (HTML Component)
+    # 汇编代码框
     highlight_idx = st.session_state['pc_map'].get(pc, -1)
     
     code_lines_html = ""
@@ -233,25 +258,32 @@ with col_code:
         else:
             code_lines_html += f"<div class='code-line'>&nbsp;&nbsp;{line_clean}</div>"
     
-    # 注入 HTML/JS
     st.components.v1.html(f"""
     <style>
         .code-box {{
-            height: 520px;
+            height: 700px;
             overflow-y: auto;
-            background-color: #f0f2f6;
-            padding: 10px;
-            border-radius: 5px;
+            background-color: #f8f9fa; 
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(0,0,0,0.05);
             font-family: 'Source Code Pro', monospace;
             font-size: 16px; 
-            line-height: 1.5;
-            color: #333;
-            white-space: pre; /* 保持空格缩进 */
+            line-height: 1.6;
+            color: #2c3e50;
+            white-space: pre; 
         }}
-        .code-line {{ padding: 2px 4px; }}
-        .highlight-line {{ background-color: #2e7bcf; color: white; display: block; }}
+        .code-line {{ padding: 2px 6px; border-radius: 4px; }}
+        .highlight-line {{ 
+            background-color: #e3f2fd; 
+            color: #0d47a1; 
+            font-weight: bold;
+            border-left: 3px solid #2e7bcf;
+            display: block; 
+        }}
         ::-webkit-scrollbar {{ width: 8px; }}
-        ::-webkit-scrollbar-thumb {{ background: #888; border-radius: 4px; }}
+        ::-webkit-scrollbar-thumb {{ background: #cbd5e0; border-radius: 4px; }}
+        ::-webkit-scrollbar-track {{ background: transparent; }}
     </style>
     <div id="code-container" class="code-box">
         {code_lines_html}
@@ -264,9 +296,9 @@ with col_code:
             container.scrollTop = topPos - container.clientHeight / 2 + target.clientHeight / 2;
         }}
     </script>
-    """, height=550, scrolling=False)
+    """, height=700, scrolling=False)
 
-    # 3. Flags
+    # Flags
     cc = curr_state['CC']
     p_cc = prev_state['CC']
     flag_html = "<div class='flag-container'>"
@@ -274,7 +306,7 @@ with col_code:
         val = cc[flag]
         changed = val != p_cc[flag]
         color_class = "flag-changed" if changed else ""
-        flag_html += f"<div class='flag-card'><div class='flag-name'>{flag}</div><div class='flag-val {color_class}'>{val}</div></div>"
+        flag_html += f"<div class='flag-card'><span class='flag-name'>{flag}</span><span class='flag-val {color_class}'>{val}</span></div>"
     flag_html += "</div>"
     st.markdown(flag_html, unsafe_allow_html=True)
 
@@ -310,28 +342,29 @@ with col_mem:
         df = pd.DataFrame(data)
         
         st.markdown(f"""
-        <div style="height: 800px; overflow-y: auto; border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 0.25rem;">
+        <div style="height: 800px; overflow-y: auto; border: 1px solid rgba(49, 51, 63, 0.2); border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
             <style>
-                /* 修改：调大内存字体 (原16px -> 20px) */
                 table.mem-table {{ width: 100%; border-collapse: collapse; font-size: 20px; }}
                 table.mem-table th {{ 
                     position: sticky; top: 0; 
-                    background-color: var(--secondary-background-color); 
-                    color: var(--text-color);
+                    background-color: #f1f3f5;
+                    color: #495057;
                     padding: 12px; 
                     text-align: left; 
-                    border-bottom: 2px solid rgba(49, 51, 63, 0.2);
+                    border-bottom: 2px solid #dee2e6;
                     z-index: 1;
+                    font-weight: 600;
                 }}
                 table.mem-table td {{ 
-                    padding: 12px; 
-                    border-bottom: 1px solid rgba(49, 51, 63, 0.1); 
+                    padding: 10px 12px; 
+                    border-bottom: 1px solid #f0f0f0; 
                     font-family: 'Source Code Pro', monospace;
-                    color: var(--text-color);
+                    color: #333;
                 }}
+                table.mem-table tr:nth-child(even) {{ background-color: #fafafa; }}
             </style>
             {df.to_html(index=False, classes='mem-table', border=0)}
         </div>
         """, unsafe_allow_html=True)
     else:
-        st.markdown("<div style='color:grey; padding:20px; text-align:center;'>内存未初始化</div>", unsafe_allow_html=True)
+        st.markdown("<div style='color:grey; padding:20px; text-align:center; border:1px dashed #ccc; border-radius:8px;'>内存未初始化</div>", unsafe_allow_html=True)

@@ -7,7 +7,6 @@ class Y86MemoryError(Exception):
 class Y86_64_CPU:
     def __init__(self):
         self.registors = [0] * 16
-        # ZF=1, SF=0, OF=0 is the standard reset state
         self.CC = {'OF': 0, 'SF': 0, 'ZF': 1}
         self.stat = 1  # 1:AOK, 2:HLT, 3:ADR, 4:INS
         self.PC = 0
@@ -15,19 +14,14 @@ class Y86_64_CPU:
         self.instructions = {}
         self.execution_log = []
         self.halted = False
-        
-        # Do NOT initialize rsp to 0x1000. Default is 0.
-        # self.registors[4] = 0x1000 
-        
-        # Track 8-byte aligned memory addresses that have been written to
-        self.touched_memory = set()
-        
         # Instruction limit to prevent timeouts
         self.instr_count = 0
         self.instr_limit = 1000 
 
+        # Track 8-byte aligned memory addresses that have been written to
+        self.touched_memory = set()
+
     def read(self):
-        # Read all stdin at once to avoid potential blocking buffering issues
         input_data = sys.stdin.read().splitlines()
         for line in input_data:
             line = line.strip()
@@ -42,8 +36,6 @@ class Y86_64_CPU:
                     for i in range(0, len(instr_bytes), 2):
                         byte_val = int(instr_bytes[i:i+2], 16)
                         curr_addr = addr + i // 2
-                        # We don't raise MemoryError here to allow loading anywhere, 
-                        # but we track valid loaded memory.
                         if 0 <= curr_addr < len(self.memory):
                             self.memory[curr_addr] = byte_val
                             # Track aligned address
@@ -53,7 +45,6 @@ class Y86_64_CPU:
                     continue
 
     def getbyte(self, addr):
-        # Strictly check bounds. Negative addresses or >= 1MB are invalid.
         if addr < 0 or addr >= len(self.memory):
             raise Y86MemoryError()
         return self.memory[addr]
@@ -174,8 +165,6 @@ class Y86_64_CPU:
         except Y86MemoryError:
             self.stat = 3 # ADR
             self.halted = True
-            # PC is NOT updated when an exception occurs during instruction fetch or execution
-        except Exception:
             self.stat = 4 # INS (or other error)
             self.halted = True
         
